@@ -1,6 +1,7 @@
 # 🦅 RedHawk — All-in-One Security & Code Audit Toolkit
 
 Point it at a website, codebase, or GitHub repo. Get a full security audit report with severity ratings and remediation steps.
+[RedHawk on Hermtica Marketplace](https://hermtica.com/marketplace)
 
 ## Quick Start
 
