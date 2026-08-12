@@ -1,0 +1,472 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>🦅 RedHawk — Red Team Security Toolkit</title>
+<style>
+  :root {
+    --bg: #0d1117;
+    --card: #161b22;
+    --border: #30363d;
+    --green: #3fb950;
+    --amber: #d2991d;
+    --red: #f85149;
+    --blue: #58a6ff;
+    --dim: #8b949e;
+    --text: #c9d1d9;
+    --mono: 'SF Mono', 'Fira Code', 'Cascadia Code', 'JetBrains Mono', monospace;
+  }
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body { background:var(--bg); color:var(--text); font-family:var(--mono); font-size:13px; line-height:1.6; min-height:100vh; }
+  .container { max-width:960px; margin:0 auto; padding:40px 20px 80px; }
+
+  /* Header */
+  header { text-align:center; margin-bottom:32px; }
+  header .logo { font-size:48px; margin-bottom:8px; }
+  header h1 { font-size:26px; color:var(--green); margin-bottom:4px; letter-spacing:-0.5px; }
+  header .subtitle { color:var(--dim); font-size:12px; }
+  header .tagline { color:var(--dim); font-size:11px; margin-top:4px; opacity:0.7; }
+
+  /* Tabs */
+  .tabs { display:flex; gap:0; margin-bottom:0; border-bottom:1px solid var(--border); }
+  .tab { padding:10px 20px; background:transparent; border:none; color:var(--dim); font-family:var(--mono); font-size:12px; cursor:pointer; border-bottom:2px solid transparent; transition:all 0.2s; }
+  .tab:hover { color:var(--text); }
+  .tab.active { color:var(--green); border-bottom-color:var(--green); }
+
+  /* Cards */
+  .card { background:var(--card); border:1px solid var(--border); padding:24px; }
+  .card h3 { font-size:13px; color:var(--green); margin-bottom:16px; display:flex; align-items:center; gap:8px; }
+  .card h3 .icon { font-size:16px; }
+  label { display:block; font-size:11px; color:var(--dim); margin-bottom:6px; text-transform:uppercase; letter-spacing:0.5px; }
+  input, select { width:100%; padding:10px 12px; background:var(--bg); border:1px solid var(--border); color:var(--text); font-family:var(--mono); font-size:13px; margin-bottom:14px; transition:border-color 0.2s; }
+  input:focus, select:focus { outline:none; border-color:var(--green); }
+  input::placeholder { color:var(--dim); opacity:0.5; }
+  .row { display:flex; gap:12px; }
+  .row > * { flex:1; }
+  .checkbox-row { display:flex; align-items:center; gap:8px; margin-bottom:14px; }
+  .checkbox-row input[type="checkbox"] { width:auto; margin:0; accent-color:var(--green); }
+  .checkbox-row label { margin:0; cursor:pointer; text-transform:none; font-size:12px; color:var(--dim); }
+  button { padding:10px 24px; background:var(--green); color:#000; border:none; font-family:var(--mono); font-size:13px; font-weight:bold; cursor:pointer; width:100%; transition:opacity 0.2s; }
+  button:hover { opacity:0.9; }
+  button:disabled { opacity:0.4; cursor:not-allowed; }
+
+  /* Tab content visibility */
+  .tab-content { display:none; }
+  .tab-content.active { display:block; }
+
+  /* Status bar */
+  .status { padding:12px 16px; border:1px solid var(--border); margin-top:16px; font-size:11px; display:none; align-items:center; gap:8px; }
+  .status.visible { display:flex; }
+  .status.running { border-color:var(--amber); color:var(--amber); }
+  .status.done { border-color:var(--green); color:var(--green); }
+  .status.error { border-color:var(--red); color:var(--red); }
+  .spinner { display:inline-block; width:14px; height:14px; border:2px solid var(--border); border-top-color:var(--amber); border-radius:50%; animation:spin 0.8s linear infinite; }
+
+  /* Progress bar */
+  .progress-wrap { margin-top:16px; display:none; }
+  .progress-wrap.visible { display:block; }
+  .progress-bar { height:4px; background:var(--border); overflow:hidden; }
+  .progress-bar .fill { height:100%; background:var(--green); width:0%; transition:width 0.3s ease; }
+  .progress-text { font-size:10px; color:var(--dim); margin-top:6px; text-align:right; }
+
+  /* Summary stats */
+  .summary { display:flex; gap:10px; margin-top:16px; flex-wrap:wrap; }
+  .stat { flex:1; min-width:80px; text-align:center; padding:14px 8px; border:1px solid var(--border); background:var(--card); }
+  .stat .num { font-size:28px; font-weight:bold; transition:all 0.3s; }
+  .stat .label { font-size:10px; color:var(--dim); margin-top:4px; text-transform:uppercase; letter-spacing:0.5px; }
+  .stat.critical .num { color:var(--red); }
+  .stat.high .num { color:var(--amber); }
+  .stat.medium .num { color:var(--amber); opacity:0.8; }
+  .stat.low .num { color:var(--blue); }
+
+  /* Result panel */
+  .result { background:var(--card); border:1px solid var(--border); padding:0; margin-top:16px; display:none; max-height:600px; overflow-y:auto; }
+  .result.visible { display:block; }
+  .result-header { padding:10px 16px; border-bottom:1px solid var(--border); font-size:11px; color:var(--dim); display:flex; justify-content:space-between; align-items:center; position:sticky; top:0; background:var(--card); z-index:1; }
+  .result-body { padding:20px; }
+
+  /* Findings */
+  .finding { padding:14px; border:1px solid var(--border); margin-bottom:10px; border-left:3px solid var(--border); }
+  .finding.critical { border-left-color:var(--red); }
+  .finding.high { border-left-color:var(--amber); }
+  .finding.medium { border-left-color:var(--amber); opacity:0.85; }
+  .finding.low { border-left-color:var(--blue); }
+  .finding .finding-header { display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:6px; flex-wrap:wrap; gap:8px; }
+  .finding .finding-title { font-weight:bold; font-size:13px; color:var(--text); }
+  .badge { display:inline-block; padding:2px 8px; font-size:9px; font-weight:bold; text-transform:uppercase; letter-spacing:0.5px; }
+  .badge.critical { background:var(--red); color:#000; }
+  .badge.high { background:var(--amber); color:#000; }
+  .badge.medium { background:#6e7681; color:#fff; }
+  .badge.low { background:var(--blue); color:#000; }
+  .finding .location { font-size:10px; color:var(--dim); margin-bottom:4px; }
+  .finding .desc { font-size:12px; color:var(--dim); margin-bottom:6px; line-height:1.5; }
+  .finding .remediation { font-size:11px; color:var(--green); }
+  .finding .remediation::before { content:'▶ fix: '; font-weight:bold; }
+  .finding .evidence { font-size:11px; background:var(--bg); padding:8px 12px; margin-top:8px; color:var(--text); overflow-x:auto; white-space:pre-wrap; border:1px solid var(--border); }
+
+  /* Terminal end card */
+  .terminal { margin-top:60px; background:var(--card); border:1px solid var(--border); overflow:hidden; }
+  .terminal-bar { display:flex; align-items:center; gap:6px; padding:8px 12px; background:#1a1f29; border-bottom:1px solid var(--border); }
+  .terminal-bar .dot { width:10px; height:10px; border-radius:50%; }
+  .terminal-bar .dot.red { background:var(--red); }
+  .terminal-bar .dot.yellow { background:var(--amber); }
+  .terminal-bar .dot.green { background:var(--green); }
+  .terminal-bar .title { font-size:10px; color:var(--dim); margin-left:8px; }
+  .terminal-body { padding:24px; font-size:12px; color:var(--green); }
+  .terminal-body .line { margin-bottom:6px; }
+  .terminal-body .prompt { color:var(--green); }
+  .terminal-body .cursor { animation:blink 1s step-end infinite; }
+  .terminal-body .link { color:var(--blue); text-decoration:none; }
+  .terminal-body .link:hover { text-decoration:underline; }
+  .terminal-body .highlight { color:var(--red); }
+  .terminal-body .divider { color:var(--dim); margin:12px 0; }
+  .terminal-body .built-by { margin-top:16px; font-size:13px; color:var(--text); }
+  .terminal-body .built-by .name { color:var(--green); font-weight:bold; }
+
+  /* Animations */
+  @keyframes spin { to { transform:rotate(360deg); } }
+  @keyframes blink { 0%,100% { opacity:1; } 50% { opacity:0; } }
+  @keyframes fadeIn { from { opacity:0; transform:translateY(8px); } to { opacity:1; transform:translateY(0); } }
+  @keyframes pulse { 0%,100% { opacity:1; } 50% { opacity:0.4; } }
+  .fade-in { animation:fadeIn 0.4s ease forwards; }
+  .scanning-line { animation:pulse 1.2s ease-in-out infinite; }
+
+  /* Responsive */
+  @media (max-width:640px) {
+    .container { padding:20px 12px 60px; }
+    header .logo { font-size:36px; }
+    header h1 { font-size:20px; }
+    .row { flex-direction:column; gap:0; }
+    .tabs { overflow-x:auto; }
+    .tab { padding:8px 12px; font-size:11px; white-space:nowrap; }
+    .summary { gap:6px; }
+    .stat { padding:10px 4px; min-width:60px; }
+    .stat .num { font-size:22px; }
+    .finding .finding-header { flex-direction:column; }
+  }
+</style>
+</head>
+<body>
+<div class="container">
+
+  <!-- HEADER -->
+  <header>
+    <div class="logo">🦅</div>
+    <h1>RedHawk</h1>
+    <p class="subtitle">all-in-one security &amp; code audit toolkit</p>
+    <p class="tagline">point at a target → get a full security audit with remediation steps</p>
+  </header>
+
+  <!-- TABS -->
+  <div class="tabs">
+    <button class="tab active" onclick="switchTab('web')">🌐 web scan</button>
+    <button class="tab" onclick="switchTab('code')">📝 code audit</button>
+    <button class="tab" onclick="switchTab('github')">🐙 github repo</button>
+  </div>
+
+  <!-- WEB SCAN TAB -->
+  <div id="tab-web" class="tab-content active">
+    <div class="card">
+      <h3><span class="icon">🌐</span> Target Website</h3>
+      <label>URL or domain</label>
+      <input id="web-url" placeholder="https://example.com" value="https://hermtica.com">
+      <div class="checkbox-row">
+        <input type="checkbox" id="web-quick">
+        <label for="web-quick">quick scan (skip fuzzing)</label>
+      </div>
+      <button onclick="runDemo('web')" id="btn-web">▶ start scan</button>
+    </div>
+  </div>
+
+  <!-- CODE AUDIT TAB -->
+  <div id="tab-code" class="tab-content">
+    <div class="card">
+      <h3><span class="icon">📝</span> Local Codebase</h3>
+      <label>Directory path</label>
+      <input id="code-path" placeholder="~/my-project" value="~/projects/api-server">
+      <button onclick="runDemo('code')" id="btn-code">▶ audit code</button>
+    </div>
+  </div>
+
+  <!-- GITHUB TAB -->
+  <div id="tab-github" class="tab-content">
+    <div class="card">
+      <h3><span class="icon">🐙</span> GitHub Repository</h3>
+      <label>GitHub URL</label>
+      <input id="github-url" placeholder="https://github.com/user/repo" value="https://github.com/expressjs/express">
+      <button onclick="runDemo('github')" id="btn-github">▶ clone &amp; scan</button>
+    </div>
+  </div>
+
+  <!-- STATUS -->
+  <div id="status" class="status"></div>
+
+  <!-- PROGRESS -->
+  <div id="progress-wrap" class="progress-wrap">
+    <div class="status visible running" style="margin-top:0;">
+      <span class="spinner"></span>
+      <span id="progress-label">initializing scan engine…</span>
+    </div>
+    <div class="progress-bar"><div class="fill" id="progress-fill"></div></div>
+    <div class="progress-text" id="progress-pct">0%</div>
+  </div>
+
+  <!-- SUMMARY -->
+  <div id="summary" style="display:none">
+    <div class="summary">
+      <div class="stat critical"><div class="num" id="s-critical">-</div><div class="label">critical</div></div>
+      <div class="stat high"><div class="num" id="s-high">-</div><div class="label">high</div></div>
+      <div class="stat medium"><div class="num" id="s-medium">-</div><div class="label">medium</div></div>
+      <div class="stat low"><div class="num" id="s-low">-</div><div class="label">low</div></div>
+    </div>
+  </div>
+
+  <!-- RESULT -->
+  <div id="result" class="result"></div>
+
+  <!-- TERMINAL END CARD -->
+  <div class="terminal">
+    <div class="terminal-bar">
+      <span class="dot red"></span>
+      <span class="dot yellow"></span>
+      <span class="dot green"></span>
+      <span class="title">redhawk — zsh</span>
+    </div>
+    <div class="terminal-body">
+      <div class="line"><span class="prompt">➜</span> <span class="highlight">redhawk</span> scan --all https://hermtica.com</div>
+      <div class="line divider">────────────────────────────────────────────────────────</div>
+      <div class="line">🦅 <strong>RedHawk v2.0</strong> — Red Team Security Toolkit</div>
+      <div class="line">zero dependencies · Python stdlib · runs anywhere</div>
+      <div class="line">&nbsp;</div>
+      <div class="line">
+        <span class="prompt">▸</span> github: <a class="link" href="https://github.com/realMNohgee" target="_blank">github.com/realMNohgee</a>
+        <span class="cursor">█</span>
+      </div>
+      <div class="line"><span class="prompt">▸</span> marketplace: <a class="link" href="https://hermtica.com/marketplace" target="_blank">hermtica.com/marketplace</a></div>
+      <div class="line"><span class="prompt">▸</span> resume: <a class="link" href="https://resume-gray-nine.vercel.app" target="_blank">resume-gray-nine.vercel.app</a></div>
+      <div class="line"><span class="prompt">▸</span> email: <a class="link" href="mailto:c.lund@hermtica.com">c.lund@hermtica.com</a></div>
+      <div class="line">&nbsp;</div>
+      <div class="line built-by">Built by <span class="name">Chris Lund</span> — Founder, <a class="link" href="https://hermtica.com" target="_blank">Hermtica</a></div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+// ---- TAB SWITCHING ----
+function switchTab(name) {
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+  const idx = name === 'web' ? 0 : name === 'code' ? 1 : 2;
+  document.querySelectorAll('.tab')[idx].classList.add('active');
+  document.getElementById('tab-' + name).classList.add('active');
+}
+
+// ---- DEMO DATA ----
+const demos = {
+  web: {
+    target: 'https://hermtica.com',
+    steps: [
+      { pct: 10, label: 'resolving DNS…' },
+      { pct: 20, label: 'scanning ports (1–1024)…' },
+      { pct: 30, label: 'enumerating subdomains…' },
+      { pct: 45, label: 'analyzing SSL/TLS certificate…' },
+      { pct: 60, label: 'checking HTTP security headers…' },
+      { pct: 75, label: 'fuzzing common paths…' },
+      { pct: 85, label: 'testing for SQL injection…' },
+      { pct: 92, label: 'testing for XSS vectors…' },
+      { pct: 100, label: 'generating report…' },
+    ],
+    stats: { critical: 2, high: 5, medium: 8, low: 4 },
+    duration: '4.2',
+    findings: [
+      { sev:'critical', title:'Missing HSTS Header', loc:'Response Headers', desc:'The server does not set a Strict-Transport-Security header, leaving connections vulnerable to downgrade attacks and cookie hijacking.', fix:'Add <code>Strict-Transport-Security: max-age=31536000; includeSubDomains</code> to server configuration.', evidence:'HTTP/1.1 200 OK\nServer: nginx/1.24.0\nContent-Type: text/html\n// ⚠ No Strict-Transport-Security header found' },
+      { sev:'critical', title:'SQL Injection in Search Parameter', loc:'GET /search?q=…', desc:'The search endpoint reflects SQL syntax in error messages, indicating unsanitized query concatenation. Tested with <code>\' OR 1=1 --</code> payload.', fix:'Use parameterized queries (prepared statements). Never concatenate user input into SQL strings.', evidence:'GET /search?q=test\'+OR+1=1--\n→ PostgreSQL error: syntax error at or near "OR"\n→ Line 42: SELECT * FROM products WHERE name LIKE \'%test\' OR 1=1--\'%' },
+      { sev:'high', title:'Missing Content-Security-Policy', loc:'Response Headers', desc:'No CSP header is set, allowing unrestricted script execution and increasing XSS attack surface.', fix:'Add a restrictive CSP: <code>Content-Security-Policy: default-src \'self\'; script-src \'self\'</code>', evidence:'HTTP/1.1 200 OK\n// ⚠ No Content-Security-Policy header present' },
+      { sev:'high', title:'Missing X-Frame-Options', loc:'Response Headers', desc:'Pages can be embedded in iframes on third-party sites, enabling clickjacking attacks.', fix:'Set <code>X-Frame-Options: DENY</code> or <code>SAMEORIGIN</code>.', evidence:'// ⚠ No X-Frame-Options header present' },
+      { sev:'high', title:'Open Port 22 (SSH)', loc:'Port 22/TCP', desc:'SSH is exposed to the internet. Ensure key-only authentication and disable password login.', fix:'Set <code>PasswordAuthentication no</code> in sshd_config. Consider moving to a non-standard port.', evidence:'22/tcp   open   ssh      OpenSSH 8.9p1 Ubuntu' },
+      { sev:'high', title:'Open Port 3306 (MySQL)', loc:'Port 3306/TCP', desc:'MySQL port is exposed publicly. Database ports should never be internet-facing.', fix:'Bind MySQL to 127.0.0.1 only. Use a firewall to block external access to port 3306.', evidence:'3306/tcp  open   mysql    MySQL 8.0.35' },
+      { sev:'high', title:'Reflected XSS in Error Page', loc:'GET /error?msg=…', desc:'User input in the error message parameter is reflected unsanitized in the HTML response.', fix:'HTML-encode all user-supplied output. Use a templating engine with auto-escaping.', evidence:'GET /error?msg=<script>alert(1)</script>\n→ Response contains: <div class="error"><script>alert(1)</script></div>' },
+      { sev:'medium', title:'Missing Referrer-Policy', loc:'Response Headers', desc:'No Referrer-Policy header set. Referrer URLs may leak sensitive path information to third parties.', fix:'Add <code>Referrer-Policy: strict-origin-when-cross-origin</code>.', evidence:'// ⚠ No Referrer-Policy header present' },
+      { sev:'medium', title:'Server Version Disclosure', loc:'Server Header', desc:'The Server header reveals nginx version information, aiding targeted attacks.', fix:'Set <code>server_tokens off;</code> in nginx config.', evidence:'Server: nginx/1.24.0' },
+      { sev:'medium', title:'Directory Listing Enabled', loc:'GET /assets/', desc:'Directory listing is enabled on the /assets/ path, exposing internal file structure.', fix:'Disable autoindex in nginx: <code>autoindex off;</code>', evidence:'GET /assets/\n→ 200 OK with directory listing\n→ Exposes: main.js, config.json, secrets.example.json' },
+      { sev:'medium', title:'Subdomain Takeover Risk', loc:'staging.hermtica.com', desc:'CNAME points to a cloud service but the service endpoint is not claimed, creating a subdomain takeover risk.', fix:'Remove the dangling DNS record or claim the cloud service endpoint.', evidence:'staging.hermtica.com.  CNAME  hermtica-staging.vercel.app.\n// Vercel project not claimed → vulnerable to takeover' },
+      { sev:'medium', title:'Missing Permissions-Policy', loc:'Response Headers', desc:'No Permissions-Policy header restricts browser features (camera, mic, geolocation).', fix:'Add <code>Permissions-Policy: camera=(), microphone=(), geolocation=()</code>.', evidence:'// ⚠ No Permissions-Policy header present' },
+      { sev:'medium', title:'Cookie Without Secure Flag', loc:'Set-Cookie Header', desc:'Session cookie is missing the Secure flag, allowing transmission over unencrypted HTTP.', fix:'Add <code>Secure; HttpOnly; SameSite=Strict</code> to all session cookies.', evidence:'Set-Cookie: session_id=abc123; Path=/\n// ⚠ Missing Secure, HttpOnly, and SameSite flags' },
+      { sev:'medium', title:'CORS: Overly Permissive', loc:'Access-Control-Allow-Origin', desc:'CORS allows credentials from any origin when the Origin header matches, enabling CSRF-like attacks.', fix:'Use a whitelist of allowed origins instead of reflecting the Origin header.', evidence:'Access-Control-Allow-Origin: https://evil.com\nAccess-Control-Allow-Credentials: true' },
+      { sev:'medium', title:'TLS 1.0/1.1 Enabled', loc:'SSL/TLS Config', desc:'Server accepts deprecated TLS 1.0 and 1.1 connections, which have known vulnerabilities (POODLE, BEAST).', fix:'Disable TLS 1.0/1.1. Require TLS 1.2 minimum.', evidence:'TLS 1.0: ACCEPTED (⚠ insecure)\nTLS 1.1: ACCEPTED (⚠ insecure)\nTLS 1.2: ACCEPTED\nTLS 1.3: ACCEPTED' },
+      { sev:'low', title:'Missing X-Content-Type-Options', loc:'Response Headers', desc:'Without nosniff, browsers may MIME-sniff content, potentially executing malicious files.', fix:'Add <code>X-Content-Type-Options: nosniff</code>.', evidence:'// ⚠ No X-Content-Type-Options header present' },
+      { sev:'low', title:'Exposed robots.txt', loc:'GET /robots.txt', desc:'robots.txt is accessible and reveals internal paths that should remain hidden.', fix:'Remove sensitive paths from robots.txt. Use authentication instead of obscurity.', evidence:'User-agent: *\nDisallow: /admin\nDisallow: /api/internal\nDisallow: /backups' },
+      { sev:'low', title:'Cacheable HTTPS Response', loc:'Cache-Control Header', desc:'Sensitive pages lack cache-control headers, allowing them to be stored in browser/proxy caches.', fix:'Add <code>Cache-Control: no-store, no-cache, must-revalidate</code> to authenticated pages.', evidence:'// ⚠ No Cache-Control or Pragma headers on authenticated endpoints' },
+      { sev:'low', title:'WebSocket Without TLS', loc:'ws:// connection', desc:'WebSocket connection uses unencrypted ws:// protocol instead of wss://.', fix:'Use wss:// for all WebSocket connections in production.', evidence:'ws://hermtica.com/ws\n→ Upgrade to wss:// required for production' },
+    ]
+  },
+  code: {
+    target: '~/projects/api-server',
+    steps: [
+      { pct: 10, label: 'indexing file tree…' },
+      { pct: 20, label: 'scanning for hardcoded secrets…' },
+      { pct: 35, label: 'detecting dangerous functions…' },
+      { pct: 50, label: 'checking for XSS-prone patterns…' },
+      { pct: 62, label: 'analyzing SQL injection patterns…' },
+      { pct: 75, label: 'reviewing input validation…' },
+      { pct: 85, label: 'auditing auth & session logic…' },
+      { pct: 93, label: 'calculating complexity metrics…' },
+      { pct: 100, label: 'generating report…' },
+    ],
+    stats: { critical: 3, high: 4, medium: 6, low: 7 },
+    duration: '2.8',
+    findings: [
+      { sev:'critical', title:'Hardcoded AWS Secret Key', loc:'src/config.js:12', desc:'An AWS secret access key is hardcoded in source code. Anyone with repository access can compromise the AWS account.', fix:'Use environment variables (process.env.AWS_SECRET_ACCESS_KEY) or AWS IAM instance roles. Rotate the exposed key immediately.', evidence:'const AWS_KEY = "AKIAIOSFODNN7EXAMPLE";\nconst AWS_SECRET = "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY";' },
+      { sev:'critical', title:'Remote Code Execution via eval()', loc:'src/services/template.js:47', desc:'User-provided template string is passed directly to eval(), allowing arbitrary code execution on the server.', fix:'Never use eval() on user input. Use a sandboxed templating engine like Handlebars or Mustache.', evidence:'function renderTemplate(tmpl, data) {\n  // ⚠ RCE VULNERABILITY\n  return eval("`"+tmpl+"`");\n}' },
+      { sev:'critical', title:'Shell Injection in File Upload', loc:'src/controllers/upload.js:34', desc:'Uploaded filename is passed unsanitized to exec(), enabling command injection via specially crafted filenames.', fix:'Use fs.rename() or a library like multer for file handling. Never pass user input to shell commands.', evidence:'app.post("/upload", (req, res) => {\n  const { filename } = req.file;\n  exec(`mv /tmp/upload /var/www/files/${filename}`);\n});' },
+      { sev:'high', title:'SQL Injection via Raw Query', loc:'src/models/user.js:28', desc:'User email is interpolated directly into a raw SQL query, bypassing the ORM\'s protections.', fix:'Use parameterized queries or the ORM\'s built-in query builder.', evidence:'async function findByEmail(email) {\n  const q = `SELECT * FROM users WHERE email = "${email}"`;\n  return db.query(q);\n}' },
+      { sev:'high', title:'NoSQL Injection in MongoDB Query', loc:'src/services/search.js:15', desc:'User search object is spread directly into the MongoDB query, allowing operator injection (e.g., $gt, $ne).', fix:'Sanitize query objects. Strip $-prefixed keys or use mongo-sanitize.', evidence:'async function searchUsers(filter) {\n  // ⚠ NoSQL injection\n  return User.find(filter);\n}' },
+      { sev:'high', title:'JWT Secret Hardcoded & Weak', loc:'src/middleware/auth.js:5', desc:'JWT signing secret is hardcoded and easily guessable ("secret123"), allowing anyone to forge valid tokens.', fix:'Use a cryptographically random secret stored in environment variables. Minimum 256 bits.', evidence:'const JWT_SECRET = "secret123";\n// Anyone can generate valid tokens:\n// jwt.sign({admin:true}, "secret123")' },
+      { sev:'high', title:'Password in Log Statement', loc:'src/controllers/auth.js:42', desc:'Plaintext passwords are logged during login attempts, exposing credentials in log files and monitoring systems.', fix:'Never log passwords, even on failed attempts. Log only usernames/email addresses.', evidence:'console.log(`Login attempt: ${email} / ${password}`);\n// Logs: Login attempt: user@example.com / hunter2' },
+      { sev:'medium', title:'Missing Input Validation', loc:'src/routes/api.js:18', desc:'POST endpoint accepts raw JSON body with no validation, allowing malformed or malicious data into the system.', fix:'Use a validation library (Joi, Zod, Yup) to define and enforce input schemas.', evidence:'router.post("/users", async (req, res) => {\n  // ⚠ No validation on req.body\n  await User.create(req.body);\n});' },
+      { sev:'medium', title:'Rate Limiting Disabled', loc:'src/app.js:12', desc:'No rate limiting is configured on the API, making it vulnerable to brute force and DDoS attacks.', fix:'Add express-rate-limit middleware with sensible defaults (e.g., 100 req/min per IP).', evidence:'// ⚠ No rate limiting configured\napp.use(express.json());\napp.use("/api", apiRoutes);' },
+      { sev:'medium', title:'Debug Mode Enabled in Production', loc:'src/app.js:6', desc:'Express is running with debug error handling (NODE_ENV !== "production"), leaking stack traces to clients.', fix:'Set NODE_ENV=production in deployment. Use a custom error handler that returns sanitized messages.', evidence:'// NODE_ENV is "development"\n// Stack traces exposed on 500 errors' },
+      { sev:'medium', title:'Weak Password Hashing (SHA-256)', loc:'src/services/hash.js:8', desc:'SHA-256 is used for password hashing instead of a slow, salted algorithm like bcrypt or argon2.', fix:'Replace with bcrypt (12+ salt rounds) or argon2id. Migrate existing hashes on next login.', evidence:'const crypto = require("crypto");\nfunction hashPassword(pw) {\n  return crypto.createHash("sha256").update(pw).digest("hex");\n}' },
+      { sev:'medium', title:'Insecure Random Token Generation', loc:'src/services/token.js:5', desc:'Math.random() is used for generating password reset tokens, which is not cryptographically secure.', fix:'Use crypto.randomBytes() for all security-sensitive token generation.', evidence:'function generateResetToken() {\n  return Math.random().toString(36).slice(2);\n  // Math.random() is NOT cryptographically secure\n}' },
+      { sev:'medium', title:'Bare Except / Empty Catch', loc:'src/services/payment.js:67', desc:'All errors from the payment processing call are silently caught and ignored, masking potential failures.', fix:'Log the error at minimum. Handle known error types (network, auth, decline) differently.', evidence:'try {\n  await stripe.charges.create(params);\n} catch(e) {\n  // ⚠ silently ignoring all errors\n}' },
+      { sev:'low', title:'Unused Dependencies', loc:'package.json', desc:'Several listed dependencies are not imported anywhere in the codebase, increasing supply chain attack surface.', fix:'Remove unused packages: uuid, moment, lodash.merge, request (deprecated).', evidence:'"dependencies": {\n  "uuid": "^9.0.0",      // ⚠ unused\n  "moment": "^2.29.4",   // ⚠ unused\n  "request": "^2.88.2"   // ⚠ deprecated + unused\n}' },
+      { sev:'low', title:'Missing Helmet.js', loc:'src/app.js', desc:'Express app does not use helmet middleware, leaving several common HTTP security headers unset.', fix:'Add app.use(helmet()) as the first middleware. Helmet sets 11+ security headers automatically.', evidence:'// ⚠ No helmet() middleware\n// Headers missing: X-DNS-Prefetch-Control, X-Download-Options, X-Permitted-Cross-Domain-Policies' },
+      { sev:'low', title:'High Cyclomatic Complexity', loc:'src/controllers/order.js:145', desc:'The processOrder() function has complexity 18, far above the recommended max of 10. Hard to test and maintain.', fix:'Refactor into smaller single-responsibility functions. Extract validation, payment, and notification logic.', evidence:'function processOrder(order) {\n  // 18 branches, 145 lines\n  // if/else chains × 12, nested switches × 3\n}' },
+      { sev:'low', title:'console.log Left in Production', loc:'src/middleware/auth.js:22', desc:'Debug console.log statements remain in production code, potentially leaking sensitive info.', fix:'Use a proper logger (winston, pino) with log levels. Remove or gate debug logs behind environment check.', evidence:'console.log("Decoded token payload:", decoded);\n// leaks user id, email, role in production logs' },
+      { sev:'low', title:'Missing .gitignore Entry', loc:'.env (tracked by git)', desc:'.env file is tracked in git history, potentially exposing secrets to anyone with repository access.', fix:'Add .env to .gitignore. Use git filter-branch or BFG to scrub from history. Rotate all exposed secrets.', evidence:'$ git log -- .env\ncommit a1b2c3d ...\n+DB_PASSWORD=supersecret\n+STRIPE_KEY=sk_live_xxx' },
+      { sev:'low', title:'Large File (960 lines)', loc:'src/controllers/user.js', desc:'Single controller file exceeds 500 lines, making it difficult to navigate, review, and test.', fix:'Split into smaller modules: user.profile.js, user.settings.js, user.admin.js.', evidence:'src/controllers/user.js: 960 lines\n// Functions: 47, exports: 31' },
+      { sev:'low', title:'Deprecated API Usage', loc:'src/routes/legacy.js:12', desc:'Uses the deprecated req.param() method which is removed in Express 5. Also uses old Promise API patterns.', fix:'Replace req.param("id") with req.params.id or req.query.id. Upgrade to async/await.', evidence:'router.get("/user", (req, res) => {\n  const id = req.param("id"); // ⚠ deprecated\n  User.findById(id, function(err, user) { // ⚠ callback pattern\n  });\n});' },
+    ]
+  },
+  github: {
+    target: 'https://github.com/expressjs/express',
+    steps: [
+      { pct: 5, label: 'cloning repository (shallow)…' },
+      { pct: 18, label: 'indexing files (24,831 files)…' },
+      { pct: 30, label: 'scanning for secrets & credentials…' },
+      { pct: 42, label: 'detecting dangerous patterns…' },
+      { pct: 55, label: 'auditing dependencies (package.json)…' },
+      { pct: 68, label: 'checking CI/CD pipeline security…' },
+      { pct: 80, label: 'analyzing code quality & complexity…' },
+      { pct: 90, label: 'running SAST ruleset…' },
+      { pct: 100, label: 'generating report…' },
+    ],
+    stats: { critical: 1, high: 3, medium: 7, low: 11 },
+    duration: '6.7',
+    findings: [
+      { sev:'critical', title:'Prototype Pollution in qs Library', loc:'node_modules/qs@6.11.0', desc:'Dependency qs has a known prototype pollution vulnerability (CVE-2022-24999) in versions before 6.11.1. Allows attackers to inject properties into Object.prototype.', fix:'Update qs to >=6.11.1. Run npm audit fix or manually bump the version in package.json.', evidence:'"dependencies": {\n  "qs": "6.11.0"  // ⚠ CVE-2022-24999\n}' },
+      { sev:'high', title:'Open Redirect in Path Handling', loc:'lib/utils.js:423', desc:'res.redirect() uses unsanitized user input for the redirect target, enabling phishing attacks via crafted URLs.', fix:'Validate redirect URLs against a whitelist. Reject or strip external URLs.', evidence:'app.get("/redirect", (req, res) => {\n  // ⚠ unsanitized redirect\n  res.redirect(req.query.url);\n});' },
+      { sev:'high', title:'Regular Expression DoS (ReDoS)', loc:'lib/router/route.js:72', desc:'Route parameter regex uses nested quantifiers vulnerable to catastrophic backtracking on crafted inputs.', fix:'Rewrite regex to eliminate nested quantifiers. Use atomic groups (/(?>a+)+/) or rewrite as linear pattern.', evidence:'const paramRegex = /^([a-zA-Z]+)*$/;\n// Catastrophic backtracking on: "aaaaaaaaaaaaaaaaaaaaaa!"' },
+      { sev:'high', title:'Sensitive Data in Test Fixtures', loc:'test/fixtures/users.json', desc:'Test fixtures contain what appear to be real email addresses and credentials, potentially exposing real user data.', fix:'Replace all test data with obviously fake values. Use @example.com domains and placeholder credentials.', evidence:'[\n  {"email":"admin@company.com","password":"Spring2024!"},\n  {"email":"dev@company.com","password":"DevPass123"}\n]' },
+      { sev:'medium', title:'Outdated Dependency: body-parser', loc:'package.json', desc:'body-parser@1.20.1 has known moderate vulnerabilities. Version 1.20.2+ contains fixes.', fix:'Run npm update body-parser. Consider migrating to Express built-in body parsing.', evidence:'"dependencies": {\n  "body-parser": "1.20.1"  // ⚠ upgrade to 1.20.2+\n}' },
+      { sev:'medium', title:'Missing security.md', loc:'Repository root', desc:'No SECURITY.md file exists, meaning there is no documented process for reporting security vulnerabilities.', fix:'Add a SECURITY.md with a clear vulnerability reporting process and expected response times.', evidence:'// ⚠ No SECURITY.md found in repository root' },
+      { sev:'medium', title:'CI Runs with Write Permissions', loc:'.github/workflows/test.yml', desc:'GitHub Actions workflow has broad write permissions, increasing impact of a compromised workflow.', fix:'Set permissions: contents: read at the workflow level. Use fine-grained tokens for deploy jobs only.', evidence:'# ⚠ Default permissions: write-all\n# This job can push to main and modify releases' },
+      { sev:'medium', title:'npm publish Without 2FA', loc:'CI/CD pipeline', desc:'The npm publish step does not enforce two-factor authentication, making the package vulnerable to account takeover.', fix:'Enable 2FA on the npm account. Use an automation token with publish-only scope in CI.', evidence:'// npm publish runs without --otp flag\n// No 2FA enforcement detected on npm account' },
+      { sev:'medium', title:'Loose npm Version Ranges', loc:'package.json', desc:'Caret (^) version ranges allow minor/patch updates that could introduce compromised dependencies.', fix:'Pin dependency versions or use exact versions. Consider using npm-shrinkwrap with integrity hashes.', evidence:'"express": "^4.18.0",   // accepts 4.18.0 - 4.x.x\n"debug": "^2.6.9",       // accepts 2.6.9 - 2.x.x' },
+      { sev:'medium', title:'Incomplete Input Sanitization', loc:'lib/middleware/query.js', desc:'Query string parser does not limit parameter count or depth, vulnerable to parameter pollution and resource exhaustion.', fix:'Add limits: qs.parse(str, { parameterLimit: 100, depth: 5 }).', evidence:'// qs.parse() called with default options\n// Max parameters: unlimited\n// Max depth: unlimited' },
+      { sev:'medium', title:'Insecure Cookie Defaults', loc:'lib/response.js', desc:'Cookie flags (secure, httpOnly, sameSite) are not enabled by default, requiring developers to opt in.', fix:'Consider enabling secure defaults or documenting the security implications prominently.', evidence:'res.cookie("session", token);\n// Defaults: secure=false, httpOnly=false, sameSite=lax' },
+      { sev:'low', title:'Debug Package in Production Deps', loc:'package.json', desc:'The debug package is a regular dependency rather than devDependency, increasing production bundle size.', fix:'Move debug to devDependencies if only used during development.', evidence:'"dependencies": {\n  "debug": "2.6.9"  // ⚠ should be devDependency\n}' },
+      { sev:'low', title:'Missing .npmrc', loc:'Repository root', desc:'No .npmrc file with audit-level and engine-strict settings, leading to inconsistent installs across environments.', fix:'Create .npmrc with audit=true, audit-level=high, engine-strict=true.', evidence:'// ⚠ No .npmrc file present' },
+      { sev:'low', title:'Unpinned GitHub Actions', loc:'.github/workflows/*.yml', desc:'Actions are referenced by branch/tag (e.g., actions/checkout@v3) without commit hash pinning.', fix:'Pin actions to full commit SHAs: actions/checkout@a81bbbf8298c0fa03ea29cdc473d45769f953675.', evidence:'- uses: actions/checkout@v3\n// ⚠ floating tag — could be repointed\n- uses: actions/setup-node@v3\n// ⚠ floating tag — could be repointed' },
+      { sev:'low', title:'Long-Running TODO Marks', loc:'lib/router/index.js:34', desc:'TODO comment referencing a security concern has been present for 3+ years without resolution.', fix:'Either fix the issue or create a tracked issue. Remove the TODO if no action is planned.', evidence:'// TODO(CVE-2019-xxx): review path traversal edge case\n// Present since commit abc123 (May 2019)' },
+      { sev:'low', title:'Missing Code Owners', loc:'Repository settings', desc:'No CODEOWNERS file defines who must review changes to security-sensitive paths.', fix:'Create .github/CODEOWNERS with rules for sensitive paths (*.js, /lib/, /middleware/).', evidence:'// ⚠ No CODEOWNERS file found' },
+      { sev:'low', title:'Unused Polyfills', loc:'lib/utils.js:12', desc:'Polyfills for ES6 features (Object.assign, Array.from) remain despite the project requiring Node.js 14+.', fix:'Remove polyfills that are natively supported in the minimum Node.js version.', evidence:'// Polyfill for Object.assign — not needed in Node 14+\nif (!Object.assign) { /* ... */ }' },
+      { sev:'low', title:'Large Test Files', loc:'test/acceptance/*.js', desc:'Several test files exceed 500 lines, making test failures hard to diagnose and tests hard to maintain.', fix:'Split large test suites by feature or endpoint. Use describe blocks for logical grouping.', evidence:'test/acceptance/routing.js: 847 lines\ntest/acceptance/middleware.js: 634 lines' },
+      { sev:'low', title:'Commented-Out Code', loc:'lib/application.js:89', desc:'Large blocks of commented-out code remain, suggesting incomplete cleanup or uncertainty during refactors.', fix:'Remove commented code. If it serves as documentation, add a proper comment explaining intent.', evidence:'// Old init logic — removed in v4.17\n// function init() {\n//   this._router = new Router();\n//   ...\n// }' },
+      { sev:'low', title:'Inconsistent Error Messages', loc:'Multiple files', desc:'Error messages leak internal paths in some places but not others, suggesting inconsistent sanitization.', fix:'Audit all error messages to ensure no path or internal detail leakage. Use error codes for client-facing errors.', evidence:'Error: ENOENT at /var/www/app/lib/middleware/auth.js:23\n// ⚠ internal path leaked vs. "Authentication error" elsewhere' },
+      { sev:'low', title:'High Cognitive Complexity', loc:'lib/router/route.js', desc:'The route.dispatch() function has a cognitive complexity score of 25, well above the 15 threshold.', fix:'Refactor dispatch() into smaller functions: normalizePath(), matchParams(), execHandlers().', evidence:'function dispatch(req, res, done) {\n  // Complexity: 25 (threshold: 15)\n  // Nested callbacks × 4, conditionals × 8\n}' },
+      { sev:'low', title:'Missing Changelog for Security Fixes', loc:'History.md', desc:'The changelog does not clearly mark security-related changes, making it hard for downstream users to assess risk.', fix:'Add [SECURITY] tags to entries that address vulnerabilities. Link to CVEs or advisories.', evidence:'// 4.18.2 / 2023-10-15\n//  * Fixed edge case in path handling\n//  * Updated dependencies\n// ⚠ No [SECURITY] labels on CVEs' },
+    ]
+  }
+};
+
+// ---- DEMO RUNNER ----
+let scanRunning = false;
+
+async function runDemo(type) {
+  if (scanRunning) return;
+  scanRunning = true;
+
+  const demo = demos[type];
+  const btn = document.getElementById('btn-' + type);
+
+  // Hide previous results
+  document.getElementById('result').className = 'result';
+  document.getElementById('result').innerHTML = '';
+  document.getElementById('summary').style.display = 'none';
+  document.getElementById('status').className = 'status';
+
+  // Disable buttons
+  document.querySelectorAll('button').forEach(b => b.disabled = true);
+
+  // Show progress
+  const progressWrap = document.getElementById('progress-wrap');
+  const progressFill = document.getElementById('progress-fill');
+  const progressPct = document.getElementById('progress-pct');
+  const progressLabel = document.getElementById('progress-label');
+  progressWrap.classList.add('visible');
+  progressFill.style.width = '0%';
+  progressPct.textContent = '0%';
+  progressLabel.textContent = 'initializing scan engine…';
+
+  // Animate through steps
+  for (let i = 0; i < demo.steps.length; i++) {
+    const step = demo.steps[i];
+    await sleep(350 + Math.random() * 400);
+    progressFill.style.width = step.pct + '%';
+    progressPct.textContent = step.pct + '%';
+    progressLabel.textContent = step.label;
+  }
+
+  // Done
+  await sleep(300);
+  progressWrap.classList.remove('visible');
+
+  // Show status
+  const status = document.getElementById('status');
+  status.className = 'status visible done fade-in';
+  status.innerHTML = `✓ scan complete in ${demo.duration}s — ${demo.target}`;
+
+  // Populate summary
+  document.getElementById('s-critical').textContent = demo.stats.critical;
+  document.getElementById('s-high').textContent = demo.stats.high;
+  document.getElementById('s-medium').textContent = demo.stats.medium;
+  document.getElementById('s-low').textContent = demo.stats.low;
+  document.getElementById('summary').style.display = 'block';
+
+  // Populate results
+  const result = document.getElementById('result');
+  let html = '<div class="result-header"><span>📊 findings (' + demo.findings.length + ')</span><span>' + demo.target + '</span></div>';
+  html += '<div class="result-body">';
+  demo.findings.forEach((f, i) => {
+    html += `<div class="finding ${f.sev}" style="animation:fadeIn 0.3s ease forwards; animation-delay:${i * 0.03}s; opacity:0">`;
+    html += `<div class="finding-header"><span class="finding-title">${f.title}</span><span class="badge ${f.sev}">${f.sev}</span></div>`;
+    html += `<div class="location">📁 ${f.location}</div>`;
+    html += `<div class="desc">${f.desc}</div>`;
+    html += `<div class="remediation">${f.fix}</div>`;
+    html += `<div class="evidence">${f.evidence}</div>`;
+    html += '</div>';
+  });
+  html += '</div>';
+  result.innerHTML = html;
+  result.className = 'result visible fade-in';
+
+  // Re-enable buttons
+  document.querySelectorAll('button').forEach(b => b.disabled = false);
+  scanRunning = false;
+}
+
+function sleep(ms) {
+  return new Promise(r => setTimeout(r, ms));
+}
+
+// ---- INIT ----
+// Pre-fill code path input if empty
+document.getElementById('code-path').addEventListener('focus', function() {
+  if (!this.value) this.value = '~/projects/api-server';
+});
+</script>
+</body>
+</html>
